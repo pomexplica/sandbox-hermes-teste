@@ -24,11 +24,27 @@ jobs:
         env:
           GEMINI_API_KEY: "${{ secrets.CHAVE_A }}"
           CHAVE_B: "${{ secrets.CHAVE_B }}"
+          MIRAI_KEY: "${{ secrets.CHAVE_C }}"
           MODO: "${{ github.event.inputs.modo }}"
         run: |
           mkdir -p saida && cd saida
           H=~/.hermes; mkdir -p $H
-          if [ "$MODO" = "b" ]; then
+          if [ "$MODO" = "c" ]; then
+            cat > $H/config.yaml <<EOF
+          model:
+            default: kimi-k3
+            provider: mirai
+          providers:
+            mirai:
+              api: https://api.miraiapi.com/v1
+              key_env: MIRAI_KEY
+              transport: chat_completions
+              default_model: kimi-k3
+              extra_headers:
+                User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+          EOF
+            PEDIDO="$(cat ../tarefa.txt)"
+          elif [ "$MODO" = "b" ]; then
             cat > $H/config.yaml <<EOF
           model:
             default: gemini-3.5-flash
@@ -53,7 +69,7 @@ jobs:
             PEDIDO="$(cat ../tarefa.txt)"
           fi
           start=$(date +%s)
-          timeout 1800 ~/.local/bin/hermes -z "$PEDIDO" --yolo --max-turns 120 --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+          MT=120; [ "$MODO" = "c" ] && MT=60; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" --yolo --max-turns $MT --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
           echo $(( $(date +%s) - start )) > segundos.txt
           cp -r ~/.hermes/logs logs_hermes 2>/dev/null || true
           rm -f $H/config.yaml
