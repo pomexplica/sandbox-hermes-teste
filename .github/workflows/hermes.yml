@@ -1,0 +1,66 @@
+name: hermes
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "a = um agente; b = orquestrador com subagentes"
+        required: true
+        default: "a"
+permissions: {}
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: instalar
+        run: |
+          start=$(date +%s)
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use > instalar.log 2>&1 || true
+          echo $(( $(date +%s) - start )) > instalar_s.txt
+          ls ~/.local/bin >> instalar.log 2>&1; ~/.local/bin/hermes --version > versao.txt 2>&1 || true
+      - name: agente
+        env:
+          GEMINI_API_KEY: "${{ secrets.CHAVE_A }}"
+          CHAVE_B: "${{ secrets.CHAVE_B }}"
+          MODO: "${{ github.event.inputs.modo }}"
+        run: |
+          mkdir -p saida && cd saida
+          H=~/.hermes; mkdir -p $H
+          if [ "$MODO" = "b" ]; then
+            cat > $H/config.yaml <<EOF
+          model:
+            default: gemini-3.5-flash
+            provider: gemini
+          delegation:
+            model: gemini-3.5-flash-lite
+            base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+            api_key: "$CHAVE_B"
+            max_concurrent_children: 3
+            oneshot_max_children: 6
+            max_iterations: 60
+          EOF
+            PEDIDO="$(cat ../tarefa.txt)
+
+          Como fazer: você é o coordenador. Divida o trabalho com delegate_task em subagentes paralelos (um por loja ou grupo de lojas), cada um com o pedido completo da parte dele, e que cada um grave as próprias notas em ./work/<loja>.md e os brutos em ./work/brutos/. Depois junte tudo em ./work/resultado.md."
+          else
+            cat > $H/config.yaml <<EOF
+          model:
+            default: gemini-3.5-flash-lite
+            provider: gemini
+          EOF
+            PEDIDO="$(cat ../tarefa.txt)"
+          fi
+          start=$(date +%s)
+          timeout 1800 ~/.local/bin/hermes -z "$PEDIDO" --yolo --max-turns 120 --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+          echo $(( $(date +%s) - start )) > segundos.txt
+          cp -r ~/.hermes/logs logs_hermes 2>/dev/null || true
+          rm -f $H/config.yaml
+      - name: cifrar
+        if: always()
+        env: { K: "${{ secrets.RESULT_KEY }}" }
+        run: cp versao.txt instalar_s.txt instalar.log saida/ 2>/dev/null; tar czf - saida | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:K -out resultado.enc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultado, path: resultado.enc, retention-days: 3 }

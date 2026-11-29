@@ -1,0 +1,20 @@
+Você é um coletor de pesquisa. Trabalhe em português nas notas, pesquise em chinês simplificado. Não fale com humano, não compre, não publique, não faça commit. Ritmo: no máximo 1 requisição por segundo por site.
+
+Contexto: estudo de mercado das lojas de API da China, do ponto de vista de um vendedor estrangeiro de scrapers e APIs de dados, sem empresa chinesa: (1) o que vende lá e (2) se um estrangeiro consegue publicar e receber. Sua parte: as LOJAS DE API DAS NUVENS CHINESAS e a loja de dados da JD:
+- Alibaba Cloud 云市场, área de API: https://market.aliyun.com/apimarket (e https://market.aliyun.com/products/56928004 etc.)
+- Tencent Cloud 云市场, API: https://market.cloud.tencent.com/categories/?deliverType=API
+- Huawei Cloud 云商店 (KooGallery), API: https://marketplace.huaweicloud.com/
+- Baidu 智能云 API 商城: https://apis.baidu.com/
+- JD Cloud 京东万象: https://wx.jdcloud.com/
+- e qualquer outra loja de API de nuvem chinesa que achar (Volcengine/火山引擎, 天翼云, 移动云, UCloud, 七牛, 数据宝 chinadatapay.com, 数据交易所 como 上海数据交易所 chinadep.com e 贵阳大数据交易所: para as bolsas de dados basta 3 a 5 linhas cada).
+
+Para cada loja responda, com o link e o trecho original em chinês e a tradução, e o nível A (você abriu a página e viu) / B (relato de primeira mão) / C (alegação sem prova):
+1. Tamanho: quantos produtos de API, quantas categorias (números que a página mostra).
+2. Os 20 a 30 produtos de API mais vendidos/usados, com o número que a loja mostra (已售/销量/用户数/成交/评价/评分), o vendedor (服务商), o preço em yuan (e em dólar a 1 USD = 7,1 CNY, dizendo que a taxa é aproximada) e o link. Se a loja deixa ordenar por vendas (销量/热度), use essa ordem; procure a API interna de listagem que a página chama (veja as chamadas XHR no HTML/JS) em vez de raspar página por página. Preste atenção especial a produtos de DADOS COLETADOS (电商数据, 商品详情, 抖音/小红书/微博/公众号, 企业工商, 快递物流, 新闻/热搜, 招投标, 房产, 汽车, 金融行情, 天气, 条码, 黄历/星座 etc.), não só OCR/SMS/verificação de identidade.
+3. Quem são os maiores vendedores (服务商) e quantos produtos cada um tem.
+4. Como se torna vendedor (服务商入驻): requisitos exatos (营业执照/empresa chinesa? 保证金/depósito de quanto? 实名认证? conta bancária chinesa? ICP?), comissão/taxa da loja (技术服务费/佣金/分成 em %), prazo de pagamento. Abra a página oficial de 入驻 de cada loja e cite o trecho. Diga se um estrangeiro sem empresa chinesa consegue (cite a regra; existe a versão internacional, por exemplo Alibaba Cloud Marketplace internacional ou Huawei KooGallery internacional, com outras regras? abra e cite).
+5. Avaliações de compradores visíveis nos produtos mais vendidos (do que reclamam, o que elogiam), com trechos.
+
+Como ler: `curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36" -H "Accept-Language: zh-CN,zh;q=0.9" <url>` funciona desta máquina para market.aliyun.com e wx.jdcloud.com (testei, HTTP 200). `https://r.jina.ai/<url>` devolve página com JavaScript em texto (pode dar 429: espere e tente de novo). As ferramentas buscar_pagina e pesquisar também servem. A ferramenta pesquisar usa o DuckDuckGo; se der captcha, não insista. Resumo de busca não é fonte: abra a página e cite o trecho. Se uma página só mostra o número logado ou barra, anote a mensagem exata do erro e procure o mesmo dado em outra fonte (artigo, documentação, cache); não invente número. "Não achei" diz onde procurou e com que termos.
+
+Guarde os arquivos brutos em ./work/brutos/ (crie a pasta; nunca em /tmp). Grave as notas em ./work/resultado.md, aos poucos, desde o começo, em português, sem travessão, com uma seção por loja. No fim, devolva: o caminho das notas e um resumo de até 40 linhas com tamanho de cada loja, os produtos de dados coletados mais vendidos com número e preço, as regras de entrada para vendedor estrangeiro, e o que ficou barrado com o erro exato.
