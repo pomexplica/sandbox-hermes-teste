@@ -69,7 +69,8 @@ jobs:
             PEDIDO="$(cat ../tarefa.txt)"
           fi
           start=$(date +%s)
-          MT=120; [ "$MODO" = "c" ] && MT=60; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" --yolo --max-turns $MT --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+          MT=120; [ "$MODO" = "c" ] && MT=60; printf "agent:\n  max_turns: %s\n" $MT >> $H/config.yaml; cp $H/config.yaml config_sem_chave.yaml; sed -i "s/api_key: .*/api_key: (tirada)/" config_sem_chave.yaml
+          set +e; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" --yolo --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
           echo $(( $(date +%s) - start )) > segundos.txt
           cp -r ~/.hermes/logs logs_hermes 2>/dev/null || true
           rm -f $H/config.yaml
