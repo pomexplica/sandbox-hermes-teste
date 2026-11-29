@@ -20,6 +20,7 @@ jobs:
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use > instalar.log 2>&1 || true
           echo $(( $(date +%s) - start )) > instalar_s.txt
           ls ~/.local/bin >> instalar.log 2>&1; ~/.local/bin/hermes --version > versao.txt 2>&1 || true
+          if [ "${{ github.event.inputs.modo }}" = "e" ]; then npm install -g opencode-ai@1.19.6 > /dev/null 2>&1; opencode --version >> versao.txt 2>&1; fi
       - name: agente
         env:
           GEMINI_API_KEY: "${{ secrets.CHAVE_A }}"
@@ -29,7 +30,37 @@ jobs:
         run: |
           mkdir -p saida && cd saida
           H=~/.hermes; mkdir -p $H
-          if [ "$MODO" = "c" ]; then
+          if [ "$MODO" = "d" ] || [ "$MODO" = "e" ]; then
+            cp ../proxy_teto.py . ; TETO=1900000 ALVO=https://api.miraiapi.com python3 proxy_teto.py 8800 > proxy.log 2>&1 &
+            sleep 1
+            PEDIDO="$(cat ../tarefa.txt)
+
+          Regras de trabalho: (1) depois de CADA loja ou fonte lida, ACRESCENTE as notas dela em ./work/resultado.md na mesma hora, antes de passar à próxima; nunca deixe as notas para o fim. (2) Você tem um orçamento fixo de tokens; quando receber erro de orçamento (budget), pare e garanta que ./work/resultado.md tem tudo o que já achou. (3) Cada número ou trecho citado entre aspas tem de estar numa página guardada em ./work/brutos/."
+          fi
+          if [ "$MODO" = "e" ]; then
+            mkdir -p work
+            cat > opencode.json <<EOF
+          {"\$schema":"https://opencode.ai/config.json","permission":{"edit":"allow","bash":"allow","webfetch":"allow"},
+           "provider":{"mirai":{"npm":"@ai-sdk/openai-compatible","name":"mirai","options":{"baseURL":"http://127.0.0.1:8800/v1","apiKey":"via-proxy"},"models":{"kimi-k3":{"name":"kimi-k3"}}}}}
+          EOF
+            start=$(date +%s)
+            set +e; timeout 1500 opencode run -m mirai/kimi-k3 --format json "$PEDIDO" > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+            echo $(( $(date +%s) - start )) > segundos.txt
+            rm -f opencode.json; cp teto.json uso_proxy.json 2>/dev/null; exit 0
+          fi
+          if [ "$MODO" = "d" ]; then
+            cat > $H/config.yaml <<EOF
+          model:
+            default: kimi-k3
+            provider: mirai
+          providers:
+            mirai:
+              api: http://127.0.0.1:8800/v1
+              key_env: MIRAI_KEY
+              transport: chat_completions
+              default_model: kimi-k3
+          EOF
+          elif [ "$MODO" = "c" ]; then
             cat > $H/config.yaml <<EOF
           model:
             default: kimi-k3
@@ -69,8 +100,11 @@ jobs:
             PEDIDO="$(cat ../tarefa.txt)"
           fi
           start=$(date +%s)
-          MT=120; [ "$MODO" = "c" ] && MT=60; printf "agent:\n  max_turns: %s\n" $MT >> $H/config.yaml; cp $H/config.yaml config_sem_chave.yaml; sed -i "s/api_key: .*/api_key: (tirada)/" config_sem_chave.yaml
-          set +e; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" --yolo --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+          MT=120; [ "$MODO" = "c" ] && MT=60; [ "$MODO" = "d" ] && MT=80; printf "agent:\n  max_turns: %s\n" $MT >> $H/config.yaml; cp $H/config.yaml config_sem_chave.yaml; sed -i "s/api_key: .*/api_key: (tirada)/" config_sem_chave.yaml
+          TS=""; [ "$MODO" = "d" ] && TS="-t web,terminal,file"
+          set +e; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" $TS --yolo --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt
+          if [ "$MODO" = "d" ] && grep -qi "unrecognized\|no such option" erro.txt; then echo "toolsets recusado; sem -t" >> erro_t.txt; timeout 1500 ~/.local/bin/hermes -z "$PEDIDO" --yolo --usage-file uso.json > final.txt 2> erro.txt; echo $? > saida_codigo.txt; fi
+          cp teto.json uso_proxy.json 2>/dev/null || true
           echo $(( $(date +%s) - start )) > segundos.txt
           cp -r ~/.hermes/logs logs_hermes 2>/dev/null || true
           rm -f $H/config.yaml
